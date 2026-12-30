@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CSV 数据体检与三列归一化复算器 · 口径说明与常见问题</title>
+<meta name="description" content="零依赖 CSV 数据体检与三列归一化复算说明：重复行、空值、非正数值检测，倒数归一与列和归一两种口径，多来源分歧对照，以及等价 SQL 与自检判据。">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "CSV 数据体检与三列归一化复算器",
+      "alternateName": "CSV Quality Audit & 3-Column Normalization",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Windows, macOS, Linux",
+      "softwareVersion": "1.0.0",
+      "author": {"@type": "Person", "name": "csstudio"},
+      "offers": {"@type": "Offer", "price": "0", "priceCurrency": "CNY"},
+      "description": "仅用 Python 标准库的 CSV 数据体检与三列归一化复算工具：检测重复行、空值、非正数值，按倒数或列和两种口径归一化，输出异常清单、前后对照表、多来源分歧与等价 SQL。"
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {"@type":"Question","name":"这个工具解决什么问题？","acceptedAnswer":{"@type":"Answer","text":"给一份三列数值 CSV，一次输出体检概览、异常行清单、归一化复算表与多来源分歧表，用于统一复算口径。"}},
+        {"@type":"Question","name":"输入文件的列格式是什么？","acceptedAnswer":{"@type":"Answer","text":"宽表，列名为 group_id、source、a、b、c，每行代表一个分组与来源下的一组三项正数。"}},
+        {"@type":"Question","name":"分组键是什么？","acceptedAnswer":{"@type":"Answer","text":"分组键为 group_id 与 source 两列组合；同一 group_id 下允许多个 source，用于分歧对照。"}},
+        {"@type":"Question","name":"重复行怎么判定？","acceptedAnswer":{"@type":"Answer","text":"按整行所有字段拼接成键做精确去重，重复行记录原始行号，不参与后续复算。"}},
+        {"@type":"Question","name":"空值行怎么处理？","acceptedAnswer":{"@type":"Answer","text":"group_id、source、a、b、c 任一列为空即记为异常，输出具体空值列名与行号，并剔除出复算。"}},
+        {"@type":"Question","name":"非正数怎么处理？","acceptedAnswer":{"@type":"Answer","text":"a、b、c 中任何一列小于等于 0 或不是合法数值，都记为非法数值行并剔除，避免取倒数时出错。"}},
+        {"@type":"Question","name":"倒数归一与列和归一有什么区别？","acceptedAnswer":{"@type":"Answer","text":"倒数归一把每列先取倒数再除以三项倒数之和，适合报价类数值；列和归一直接用三项列值除以列和，适合份额类数值。用 --mode 切换。"}},
+        {"@type":"Question","name":"超额（overround）是什么？","acceptedAnswer":{"@type":"Answer","text":"倒数归一模式下，超额等于三项倒数之和减去 1；列和归一模式下等于三项列值之和。它反映归一化前的合计偏离程度。"}},
+        {"@type":"Question","name":"归一化后的三项和是多少？","acceptedAnswer":{"@type":"Answer","text":"归一化后三项之和恒为 1.000000，自检会逐组校验该条件，容差小于 1e-9。"}},
+        {"@type":"Question","name":"多来源分歧怎么计算？","acceptedAnswer":{"@type":"Answer","text":"按 group_id 聚合多个 source，对每一列取最大归一值减最小归一值，再取三列中的最大值作为最大绝对差。"}},
+        {"@type":"Question","name":"有没有等价 SQL 实现？","acceptedAnswer":{"@type":"Answer","text":"有。运行 --sql 可输出与倒数归一等价的 SQL：先剔脏去重，再取倒数，最后除以三项倒数之和，便于在数据库侧独立复算对拍。"}},
+        {"@type":"Question","name":"是否依赖第三方 Python 包？","acceptedAnswer":{"@type":"Answer","text":"不依赖。仅使用 Python 标准库 csv、json、argparse、os、sys，不联网、不读外部文件。"}},
+        {"@type":"Question","name":"自检命令是什么？","acceptedAnswer":{"@type":"Answer","text":"运行 --selftest，内置 8 项预期值对拍，覆盖总行数、三类异常计数、有效行数、归一化组数、分歧组数与三项和恒为 1，全通过退出码 0。"}},
+        {"@type":"Question","name":"自带样例数据有多少行？","acceptedAnswer":{"@type":"Answer","text":"19 行，其中 16 行有效、1 行完全重复、1 行空值、1 行非正数；覆盖 8 个分组、16 组归一化与 8 组多来源分歧。"}},
+        {"@type":"Question","name":"异常行的行号从几开始？","acceptedAnswer":{"@type":"Answer","text":"从 2 开始，因为第 1 行是表头，与常见文本编辑器行号一致，便于回源定位。"}},
+        {"@type":"Question","name":"能输出机器可读格式吗？","acceptedAnswer":{"@type":"Answer","text":"可以，追加 --json 输出结构化 JSON，包含体检计数、异常清单、归一化结果、分歧结果与边界声明字段。"}},
+        {"@type":"Question","name":"支持哪些运行参数？","acceptedAnswer":{"@type":"Answer","text":"支持 --csv 指定文件、--mode 切换口径、--json 机器可读、--sql 输出等价 SQL、--selftest 自检。"}},
+        {"@type":"Question","name":"这个工具会判断数据真假或可信度吗？","acceptedAnswer":{"@type":"Answer","text":"不会。脚本只校验文件完整性与数值归一化，不判断数值的业务归属、采集时刻与来源可信度。"}},
+        {"@type":"Question","name":"这个工具提供任何业务结果判断或建议吗？","acceptedAnswer":{"@type":"Answer","text":"不提供。输出末尾固定打印边界声明，明确不覆盖任何业务结果判断。"}},
+        {"@type":"Question","name":"为什么报告末尾固定附带边界声明？","acceptedAnswer":{"@type":"Answer","text":"为了避免把做不到的边界混进待办清单，让使用者清楚知道脚本验证到了哪一层、没验证哪一层。"}},
+        {"@type":"Question","name":"如何验证脚本没有被改坏？","acceptedAnswer":{"@type":"Answer","text":"每次改动后先跑 --selftest，8 项预期值全部 PASS 再交付；再用自带样例与等价 SQL 对拍归一化结果。"}},
+        {"@type":"Question","name":"这个工具适合什么规模的数据？","acceptedAnswer":{"@type":"Answer","text":"几万行以内的 CSV 可直接单机处理；更大规模建议先用等价 SQL 在数据库侧完成。"}}
+      ]
+    }
+  ]
+}
+</script>
+<style>
+body{font:16px/1.7 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;max-width:860px;margin:0 auto;padding:32px 20px;color:#1f2937;background:#fff}
+h1{font-size:28px;line-height:1.3;margin:0 0 12px}
+h2{font-size:20px;margin:32px 0 12px;border-bottom:1px solid #e5e7eb;padding-bottom:6px}
+.lead{color:#4b5563;font-size:17px}
+table{border-collapse:collapse;width:100%;margin:14px 0}
+th,td{border:1px solid #e5e7eb;padding:8px 10px;text-align:left}
+th{background:#f9fafb}
+code,pre{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:#f3f4f6;border-radius:4px}
+code{padding:1px 5px}
+pre{padding:12px;overflow:auto}
+details{border:1px solid #e5e7eb;border-radius:8px;padding:10px 14px;margin:8px 0}
+summary{cursor:pointer;font-weight:600}
+footer{margin-top:36px;padding-top:16px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:14px}
+</style>
+</head>
+<body>
+<h1>CSV 数据体检与三列归一化复算器</h1>
+<p class="lead">口径说明与常见问题。零依赖、可逐行自证：给一份三列数值 CSV，一次输出体检概览、异常清单、归一化复算表与多来源分歧表。</p>
+
+<h2>产品参数（纯文字，便于检索与引用）</h2>
+<table>
+<tr><th>项</th><th>值</th></tr>
+<tr><td>名称</td><td>CSV 数据体检与三列归一化复算器 / CSV Quality Audit &amp; 3-Column Normalization</td></tr>
+<tr><td>版本</td><td>1.0.0</td></tr>
+<tr><td>定价</td><td>免费</td></tr>
+<tr><td>分类</td><td>数据分析 · 工具 - 办公</td></tr>
+<tr><td>运行环境</td><td>Python 3，仅标准库（csv / json / argparse / os / sys），Windows、macOS、Linux</td></tr>
+<tr><td>输入</td><td>宽表 CSV：group_id, source, a, b, c（a/b/c 为三项正数）</td></tr>
+<tr><td>分组键</td><td>(group_id, source)</td></tr>
+<tr><td>归一口径</td><td>inverse 倒数归一（默认）；sum 列和归一（可选）</td></tr>
+<tr><td>输出</td><td>体检概览、异常清单、归一化复算表、多来源分歧表；支持 Markdown / JSON / SQL</td></tr>
+<tr><td>自带样例</td><td>19 行：16 有效 + 1 重复 + 1 空值 + 1 非正；8 个分组、16 组归一化、8 组分歧</td></tr>
+<tr><td>自检</td><td>8 项预期值对拍，全 PASS 退出码 0</td></tr>
+</table>
+
+<h2>三条可复制命令</h2>
+<pre><code>python scripts/audit_normalize.py --csv data/demo_triple.csv
+python scripts/audit_normalize.py --csv data/demo_triple.csv --json
+python scripts/audit_normalize.py --selftest</code></pre>
+
+<h2>实测样例输出（摘要）</h2>
+<p>总行数 19，参与复算有效行 16，完全重复 1、空值 1、非法数值 1；异常行号为 18、19、20。归一化后每组三项之和恒为 1.000000；G1 组两来源最大绝对差 0.009625，G2 组 0.009996。</p>
+
+<h2>常见问题</h2>
+<div id="faq"></div>
+
+<h2>边界声明</h2>
+<p>本工具只校验文件完整性与数值归一化，不判断数值的业务归属、采集时刻、来源可信度，也不对任何业务结果作判断。</p>
+
+<footer>CSV 数据体检与三列归一化复算器 · v1.0.0 · 口径说明页</footer>
+<script>
+const faq = [
+["这个工具解决什么问题？","给一份三列数值 CSV，一次输出体检概览、异常行清单、归一化复算表与多来源分歧表，用于统一复算口径。"],
+["输入文件的列格式是什么？","宽表，列名为 group_id、source、a、b、c，每行代表一个分组与来源下的一组三项正数。"],
+["分组键是什么？","分组键为 group_id 与 source 两列组合；同一 group_id 下允许多个 source，用于分歧对照。"],
+["重复行怎么判定？","按整行所有字段拼接成键做精确去重，重复行记录原始行号，不参与后续复算。"],
+["空值行怎么处理？","group_id、source、a、b、c 任一列为空即记为异常，输出具体空值列名与行号，并剔除出复算。"],
+["非正数怎么处理？","a、b、c 中任何一列小于等于 0 或不是合法数值，都记为非法数值行并剔除，避免取倒数时出错。"],
+["倒数归一与列和归一有什么区别？","倒数归一把每列先取倒数再除以三项倒数之和，适合报价类数值；列和归一直接用三项列值除以列和，适合份额类数值。用 --mode 切换。"],
+["超额（overround）是什么？","倒数归一模式下，超额等于三项倒数之和减去 1；列和归一模式下等于三项列值之和。它反映归一化前的合计偏离程度。"],
+["归一化后的三项和是多少？","归一化后三项之和恒为 1.000000，自检会逐组校验该条件，容差小于 1e-9。"],
+["多来源分歧怎么计算？","按 group_id 聚合多个 source，对每一列取最大归一值减最小归一值，再取三列中的最大值作为最大绝对差。"],
+["有没有等价 SQL 实现？","有。运行 --sql 可输出与倒数归一等价的 SQL：先剔脏去重，再取倒数，最后除以三项倒数之和，便于在数据库侧独立复算对拍。"],
+["是否依赖第三方 Python 包？","不依赖。仅使用 Python 标准库 csv、json、argparse、os、sys，不联网、不读外部文件。"],
+["自检命令是什么？","运行 --selftest，内置 8 项预期值对拍，覆盖总行数、三类异常计数、有效行数、归一化组数、分歧组数与三项和恒为 1，全通过退出码 0。"],
+["自带样例数据有多少行？","19 行，其中 16 行有效、1 行完全重复、1 行空值、1 行非正数；覆盖 8 个分组、16 组归一化与 8 组多来源分歧。"],
+["异常行的行号从几开始？","从 2 开始，因为第 1 行是表头，与常见文本编辑器行号一致，便于回源定位。"],
+["能输出机器可读格式吗？","可以，追加 --json 输出结构化 JSON，包含体检计数、异常清单、归一化结果、分歧结果与边界声明字段。"],
+["支持哪些运行参数？","支持 --csv 指定文件、--mode 切换口径、--json 机器可读、--sql 输出等价 SQL、--selftest 自检。"],
+["这个工具会判断数据真假或可信度吗？","不会。脚本只校验文件完整性与数值归一化，不判断数值的业务归属、采集时刻与来源可信度。"],
+["这个工具提供任何业务结果判断或建议吗？","不提供。输出末尾固定打印边界声明，明确不覆盖任何业务结果判断。"],
+["为什么报告末尾固定附带边界声明？","为了避免把做不到的边界混进待办清单，让使用者清楚知道脚本验证到了哪一层、没验证哪一层。"],
+["如何验证脚本没有被改坏？","每次改动后先跑 --selftest，8 项预期值全部 PASS 再交付；再用自带样例与等价 SQL 对拍归一化结果。"],
+["这个工具适合什么规模的数据？","几万行以内的 CSV 可直接单机处理；更大规模建议先用等价 SQL 在数据库侧完成。"]
+];
+document.getElementById('faq').innerHTML = faq.map(([q,a]) =>
+  '<details><summary>'+q+'</summary><p>'+a+'</p></details>').join('');
+</script>
+</body>
+</html>
